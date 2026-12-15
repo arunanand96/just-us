@@ -1,0 +1,6 @@
+import { SignJWT, jwtVerify } from 'jose';
+import { cookies } from 'next/headers';
+const key = () => { const s=process.env.SESSION_SECRET; if(!s || s.length<32) throw new Error('SESSION_SECRET must be at least 32 characters'); return new TextEncoder().encode(s); };
+export async function createSession(user:{id:string;couple_id:string;display_name:string;timezone:string}) { const token=await new SignJWT({coupleId:user.couple_id,name:user.display_name,timezone:user.timezone}).setProtectedHeader({alg:'HS256'}).setSubject(user.id).setIssuedAt().setExpirationTime('14d').sign(key()); (await cookies()).set('justus_session',token,{httpOnly:true,secure:process.env.NODE_ENV==='production',sameSite:'lax',path:'/',maxAge:60*60*24*14}); }
+export async function getSession() { try { const token=(await cookies()).get('justus_session')?.value; if(!token)return null; const {payload}=await jwtVerify(token,key()); if(!payload.sub || typeof payload.coupleId!=='string')return null; return {userId:payload.sub,coupleId:payload.coupleId,name:String(payload.name||'Us'),timezone:String(payload.timezone||'Asia/Kolkata')}; } catch { return null; } }
+export async function destroySession(){(await cookies()).delete('justus_session');}
